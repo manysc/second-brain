@@ -68,7 +68,7 @@ Turns meeting extracts into reviewed topics and items: ideas, decisions, actions
 
 **Env vars (names only)**
 - Backend (`backend/.env`, template `backend/.env.example`): `DATABASE_URL`, `S3_BUCKET`, `S3_ENDPOINT_URL` (both required), `S3_PREFIX`, `S3_IMAGES_PREFIX`, `S3_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `INGEST_ON_STARTUP` (default true), `TOPIC_PRIORITY_SEMANTIC_CLASSIFIER`.
-- MCP (`presentation/mcp/config.py`): `BRAIN_ENV`, `BRAIN_MCP_ALLOW_WRITES`, `BRAIN_MCP_ALLOW_PRODUCTION`, `BRAIN_MCP_ACTOR` (dev default `claude-code-dev`), `BRAIN_MCP_WRITE_RATE_PER_MINUTE` (default 30). `BRAIN_MCP_PYTHON` is read by the launcher.
+- MCP (`presentation/mcp/config.py`): `BRAIN_ENV`, `BRAIN_MCP_ALLOW_WRITES`, `BRAIN_MCP_ALLOW_PRODUCTION`, `BRAIN_MCP_ACTOR` (dev default `claude-code-dev`), `BRAIN_MCP_WRITE_RATE_PER_MINUTE` (default 30), and for `--http` (read-only network sharing, `npm run mcp:serve-http`) `BRAIN_MCP_HTTP_TOKEN` (required), `BRAIN_MCP_HTTP_HOST` (default 127.0.0.1), `BRAIN_MCP_HTTP_PORT` (default 8765). `BRAIN_MCP_PYTHON` is read by the launcher.
 - Frontend (`.env.local`): `API_BASE_URL` (default `http://localhost:8000`). Playwright reads `PW_CHANNEL` (default `msedge`).
 - Backup script: `S3_CONFIG_PATH`, `S3_BACKUP_DIR`, `S3_BACKUP_INTERVAL_DAYS`.
 

@@ -2,6 +2,7 @@
 // Cross-platform launcher for the Brain Assistant MCP server (Python, backend/app/presentation/mcp).
 //
 //   node scripts/mcp-server.mjs            start the stdio server (what .mcp.json runs)
+//   node scripts/mcp-server.mjs --http     share it read-only over HTTP (see README "Share with colleagues")
 //   node scripts/mcp-server.mjs --check    verify the environment and that the server builds
 //   node scripts/mcp-server.mjs --test     run the MCP test suite
 //
@@ -39,7 +40,7 @@ if (mode === "--check") {
 } else if (mode === "--test") {
   args = ["-m", "pytest", "tests/mcp_tests", "-q", ...process.argv.slice(3)];
 } else {
-  args = ["-m", "app.presentation.mcp"];
+  args = ["-m", "app.presentation.mcp", ...process.argv.slice(2)];
 }
 
 const child = spawn(python, args, {

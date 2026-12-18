@@ -43,6 +43,9 @@ cd .. && npm run mcp:build                             # expect "build check pas
 | `BRAIN_MCP_ACTOR` | `claude-code-dev` (dev only) | Identity stamped on writes and audit lines. |
 | `BRAIN_MCP_WRITE_RATE_PER_MINUTE` | `30` | Write rate limit. |
 | `BRAIN_MCP_PYTHON` | `backend/.venv` interpreter | Override the interpreter used by the launcher. |
+| `BRAIN_MCP_HTTP_TOKEN` | none | `--http` only: required bearer token, at least 32 characters. |
+| `BRAIN_MCP_HTTP_HOST` | `127.0.0.1` | `--http` only: interface to listen on (`0.0.0.0` for the network). |
+| `BRAIN_MCP_HTTP_PORT` | `8765` | `--http` only: port. |
 
 ## Commands
 
@@ -50,6 +53,7 @@ cd .. && npm run mcp:build                             # expect "build check pas
 | --- | --- |
 | `npm run mcp:build` | Verifies the interpreter and that the server builds. |
 | `npm run mcp:start` | Runs the stdio server (waits for a client on stdin). |
+| `npm run mcp:serve-http` | Serves the same tools read-only over streamable HTTP at `/mcp`, behind a bearer token. See "Share with colleagues" in the README. |
 | `npm run mcp:test` | Runs the MCP unit, contract and stdio integration tests (needs Postgres for the integration ones). |
 | `npm run mcp:inspect` | Opens the MCP Inspector against the server. |
 

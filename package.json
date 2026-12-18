@@ -9,6 +9,7 @@
     "lint": "eslint",
     "mcp:build": "node scripts/mcp-server.mjs --check",
     "mcp:start": "node scripts/mcp-server.mjs",
+    "mcp:serve-http": "node scripts/mcp-server.mjs --http",
     "mcp:test": "node scripts/mcp-server.mjs --test",
     "mcp:inspect": "npx @modelcontextprotocol/inspector node scripts/mcp-server.mjs",
     "test": "vitest run",

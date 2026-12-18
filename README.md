@@ -270,6 +270,88 @@ It powers:
 
 `/ask` and Claude Code can both change data through the MCP server, but only when asked: `brain_create_topic` (new empty topic), `brain_move_items` (move up to 25 items into one topic, all or nothing) and `brain_update_item` (single item status, priority or topic), plus the add/edit-item and note tools. (Changelog: writes were off before. `.mcp.json` now defaults `BRAIN_MCP_ALLOW_WRITES` to `true`, and `/ask` launches the server with writes on as actor `second-brain-ask`. `/ask` still denies `brain_delete_item`. Set `BRAIN_MCP_ALLOW_WRITES=false` to turn writes off for Claude Code. To use the tools from sessions in other folders, register the server at user scope; `docs/mcp-server.md` has the command. See `docs/mcp-server.md`.)
 
+## Connect Claude Desktop
+
+Claude Desktop can use the same `brain-assistant` MCP server as Claude Code. Desktop does not read `.mcp.json`, so register the server in its own config file.
+
+1. **Prepare the server once.** Run `docker compose up -d`, create `backend/.venv` and install `backend/requirements.txt` (see [Backend](#backend-meeting-data-via-seaweedfs)), and make sure `backend/.env` defines `DATABASE_URL`. Then run `npm run mcp:build` and check that it prints `build check passed`. The MCP server reads Postgres directly, so the FastAPI backend and the Next.js UI do not need to be running.
+2. **Open the config file.** In Claude Desktop go to **Settings → Developer → Edit Config**. This opens `claude_desktop_config.json` and creates it if it is missing. Use the menu instead of guessing the path, because the location depends on how Desktop was installed:
+   - Windows (standard installer): `%APPDATA%\Claude\claude_desktop_config.json`
+   - Windows (Microsoft Store / MSIX install): a per-package folder, for example `%LOCALAPPDATA%\Claude-Data\claude_<id>\claude_desktop_config.json`
+   - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+3. **Add the server** under `mcpServers`, merging with any servers already there. Use the absolute path to your clone; the launcher finds `backend/` from its own location, so the working directory does not matter:
+
+   ```json
+   {
+     "mcpServers": {
+       "brain-assistant": {
+         "command": "node",
+         "args": ["C:\\path\\to\\second-brain\\scripts\\mcp-server.mjs"],
+         "env": {
+           "NODE_ENV": "development",
+           "BRAIN_ENV": "development",
+           "BRAIN_MCP_ALLOW_WRITES": "true"
+         }
+       }
+     }
+   }
+   ```
+
+   In JSON, Windows backslashes must be doubled (`\\`), or use forward slashes (`C:/path/to/second-brain/scripts/mcp-server.mjs`). If Desktop cannot find `node`, replace `"node"` with the full path to it (from `where node` on Windows, `which node` on macOS).
+4. **Restart Desktop completely.** On Windows, quit from the system-tray icon; on macOS, use Cmd+Q. Closing the window leaves the app running, and the server reads its settings only at startup.
+5. **Check the connection.** **Settings → Developer** should list `brain-assistant` as running, and its tools appear in the chat's tools/connectors menu. Ask "Run brain_health" in a new chat to confirm that it reaches the database.
+
+**Writes.** With `"BRAIN_MCP_ALLOW_WRITES": "true"`, Desktop can add and edit items, add notes, create topics and move items. Desktop asks for approval before each tool call unless you allow the tool permanently. Set the value to `"false"` (or remove it) for read-only access. The value in Desktop's config beats `backend/.env`, because the server loads `.env` without overriding variables the client already set. Writes are stamped with the dev actor `claude-code-dev`; add `"BRAIN_MCP_ACTOR": "claude-desktop"` to `env` to tell them apart in the stderr audit lines.
+
+**Troubleshooting.** Desktop writes each server's stderr to `mcp-server-brain-assistant.log`, in `%APPDATA%\Claude\logs\` on Windows and `~/Library/Logs/Claude/` on macOS. Look there for the launcher's messages (for example `Python interpreter not found`). The fixes in the troubleshooting table of [docs/mcp-server.md](docs/mcp-server.md#troubleshooting) apply to Desktop too: on a `FORBIDDEN` error for a write, check `BRAIN_MCP_ALLOW_WRITES` in Desktop's own config first, then restart Desktop.
+
+(Changelog: added setup instructions for Claude Desktop. The server itself is unchanged.)
+
+## Share with colleagues (read-only over HTTP)
+
+`npm run mcp:serve-http` runs the MCP server as a network service so colleagues' Claude Desktop or Claude Code can query your knowledge base. Shared access is always read-only: the server turns writes off in this mode, whatever `BRAIN_MCP_ALLOW_WRITES` says, and write tools return `FORBIDDEN`.
+
+**Before you share, decide what they may see.** Anyone with the token can read everything in the database the server points at, including 1:1 notes and anything personal in them. To share only some meetings, run this server against a separate database: set `DATABASE_URL` in the shell before starting it (shell variables beat `backend/.env`) and ingest only the shareable extracts into that database, for example from their own `S3_PREFIX`.
+
+**On your machine**
+
+1. Generate a token: `backend/.venv/Scripts/python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+2. Add it to `backend/.env` as `BRAIN_MCP_HTTP_TOKEN=<token>`, plus `BRAIN_MCP_HTTP_HOST=0.0.0.0`. The default host, `127.0.0.1`, accepts connections only from your own machine. The port defaults to `8765` (`BRAIN_MCP_HTTP_PORT`).
+3. Allow the port through Windows Firewall from an admin PowerShell (check with IT that serving from your laptop is acceptable first): `New-NetFirewallRule -DisplayName "second-brain MCP" -Direction Inbound -Protocol TCP -LocalPort 8765 -Action Allow -Profile Domain`.
+4. With `docker compose up -d` running, start the server with `npm run mcp:serve-http` and leave the terminal open. It logs `serving read-only over HTTP at …`, and each request after that with the caller's IP. Colleagues use `http://<your-hostname>:8765/mcp` (run `hostname` to get yours).
+5. Send each colleague the URL and the token in a direct message, not a channel.
+
+To stop sharing, press Ctrl+C. To cut off everyone who has the token, change `BRAIN_MCP_HTTP_TOKEN` and restart. Colleagues lose access whenever your laptop sleeps, leaves the network or stops Docker.
+
+**On a colleague's machine: Claude Desktop.** **Settings → Connectors → Add custom connector** does not work here. Those connections come from Anthropic's cloud, which cannot reach a laptop on the company network. Instead, run a small local bridge, [`mcp-remote`](https://www.npmjs.com/package/mcp-remote). It needs Node.js, and per company policy `npx` must download it through KFrog:
+
+1. Put a current KFrog identity token in `~/.npmrc` (`%USERPROFILE%\.npmrc`): `//kfrog.komatsu.com/artifactory/api/npm/:_authToken=<KFrog token>`. An expired token makes `npx` fail with `E401`. The token you use for `uv`/pip works too.
+2. Add this under `mcpServers` in `claude_desktop_config.json` (**Settings → Developer → Edit Config**), then quit Desktop from the tray and reopen it:
+
+   ```json
+   "second-brain": {
+     "command": "npx",
+     "args": ["-y", "mcp-remote", "http://<your-hostname>:8765/mcp", "--allow-http", "--header", "Authorization:${BRAIN_AUTH}"],
+     "env": {
+       "BRAIN_AUTH": "Bearer <token>",
+       "npm_config_registry": "https://kfrog.komatsu.com/artifactory/api/npm/mts-npm/"
+     }
+   }
+   ```
+
+   `npm_config_registry` makes `npx` fetch `mcp-remote` from KFrog instead of public npm. `--allow-http` is needed because the URL is not HTTPS. The header value goes through `env` because Windows splits arguments that contain spaces.
+3. In a new chat, ask Claude to "run brain_health with the second-brain tools". If you also have `brain-assistant` configured, name `second-brain` so Claude uses the shared one.
+
+(Tested 2026-12-18 with Claude Desktop for Windows and `mcp-remote` 0.18.3 from KFrog, against `127.0.0.1`.)
+
+**On a colleague's machine: Claude Code.** It connects directly, with no bridge: `claude mcp add --transport http --scope user second-brain http://<your-hostname>:8765/mcp --header "Authorization: Bearer <token>"`.
+
+**Limits.**
+- The connection is plain HTTP, so the token and the results cross the network unencrypted. Share only on the company network or VPN.
+- Everyone uses the same token, so the server cannot tell colleagues apart; the request log shows only IP addresses.
+
+(Changelog: new `--http` mode for the MCP server (`npm run mcp:serve-http`): it serves the same tools over the MCP SDK's streamable HTTP transport at `/mcp` and requires a bearer token, checked by `SharedTokenVerifier` in `backend/app/presentation/mcp/server.py` (`BRAIN_MCP_HTTP_TOKEN`, 32 or more characters). It listens on `127.0.0.1:8765` unless `BRAIN_MCP_HTTP_HOST`/`BRAIN_MCP_HTTP_PORT` say otherwise, and is always read-only. The stdio server is unchanged.)
+
 ## Other implemented features
 
 A few smaller features exist in the code and API but aren't covered elsewhere in this README:

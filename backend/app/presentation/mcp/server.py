@@ -1,5 +1,6 @@
 """MCP surface: tool/resource registration, input constraints, and error mapping. No business logic here."""
 import functools
+import hmac
 import inspect
 import json
 from collections.abc import Callable
@@ -7,6 +8,8 @@ from datetime import date, datetime, timezone
 from typing import Annotated, Any, Literal
 
 import anyio.to_thread
+from mcp.server.auth.provider import AccessToken
+from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import (
     ResourceError,
@@ -17,7 +20,7 @@ from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field
 
 from app.presentation.mcp import service, writes
-from app.presentation.mcp.config import SERVER_NAME, SERVER_VERSION, Config
+from app.presentation.mcp.config import SERVER_NAME, SERVER_VERSION, Config, HttpConfig
 from app.presentation.mcp.errors import BrainError, map_exception
 from app.presentation.mcp.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
@@ -79,7 +82,19 @@ def _ids(rows: list[Any], attr: str = "id", cap: int = 8) -> str:
     return ", ".join(ids) + (" …" if len(rows) > cap else "")
 
 
-def create_server(config: Config | None = None) -> MCPServer:
+class SharedTokenVerifier:
+    """Accepts only the one bearer token set for `--http` (BRAIN_MCP_HTTP_TOKEN)."""
+
+    def __init__(self, token: str) -> None:
+        self._token = token.encode()
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        if hmac.compare_digest(token.encode(), self._token):
+            return AccessToken(token=token, client_id="shared-token", scopes=[])
+        return None
+
+
+def create_server(config: Config | None = None, http: HttpConfig | None = None) -> MCPServer:
     from app.presentation.mcp.config import load_config
     from app.presentation.mcp.schemas import (
         ChangesOut,
@@ -96,7 +111,14 @@ def create_server(config: Config | None = None) -> MCPServer:
 
     config = config or load_config()
     guard = writes.WriteGuard(config)
-    server = MCPServer(name=SERVER_NAME, version=SERVER_VERSION, instructions=INSTRUCTIONS)
+    auth: dict[str, Any] = {}
+    if http:
+        # the SDK requires an issuer URL; nothing serves or calls it while resource_server_url is None
+        auth = {
+            "token_verifier": SharedTokenVerifier(http.token),
+            "auth": AuthSettings(issuer_url=f"http://{http.host}:{http.port}", resource_server_url=None),
+        }
+    server = MCPServer(name=SERVER_NAME, version=SERVER_VERSION, instructions=INSTRUCTIONS, **auth)
 
     def register(name: str, description: str, out_model: type[BaseModel], summarize: Callable[[Any], str], annotations: ToolAnnotations):
         def decorator(fn: Callable[..., BaseModel]) -> Callable[..., BaseModel]:

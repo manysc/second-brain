@@ -3,11 +3,17 @@ everything else goes to stderr."""
 import logging
 import sys
 import threading
+from dataclasses import replace
 
 from dotenv import load_dotenv
 
 from app.presentation.mcp import context
-from app.presentation.mcp.config import BACKEND_DIR, ConfigError, load_config
+from app.presentation.mcp.config import (
+    BACKEND_DIR,
+    ConfigError,
+    load_config,
+    load_http_config,
+)
 from app.presentation.mcp.errors import RedactingFilter
 
 
@@ -33,14 +39,19 @@ def _warm_embeddings_in_background() -> None:
 
 
 def main() -> int:
+    http = "--http" in sys.argv[1:]
     _configure_logging()
     # absolute path: works from any working directory; never overrides variables already in the environment
     load_dotenv(BACKEND_DIR / ".env")
     try:
         config = load_config()
+        http_config = load_http_config() if http else None
     except ConfigError as exc:
         print(f"brain-assistant MCP: {exc}", file=sys.stderr)
         return 2
+    if http:
+        # one shared token identifies nobody, so network callers only read
+        config = replace(config, allow_writes=False)
 
     from app.container import get_container
     from app.presentation.mcp.server import create_server
@@ -49,7 +60,11 @@ def main() -> int:
 
     logging.getLogger("brain_mcp").info("starting env=%s writes=%s", config.env, config.allow_writes)
     _warm_embeddings_in_background()
-    create_server(config).run("stdio")
+    server = create_server(config, http_config)
+    if http_config:
+        server.run("streamable-http", host=http_config.host, port=http_config.port)
+    else:
+        server.run("stdio")
     return 0
 
 

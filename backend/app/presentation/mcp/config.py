@@ -1,7 +1,7 @@
 """Environment-driven configuration. Secrets stay in the environment (or the gitignored backend/.env)."""
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parents[3]  # backend/app/presentation/mcp/config.py -> backend
@@ -12,6 +12,9 @@ SERVER_VERSION = "0.1.0"
 _TRUE = {"1", "true", "yes", "on"}
 _DEV_ENVS = {"development", "dev", "test"}
 DEFAULT_DEV_ACTOR = "claude-code-dev"
+DEFAULT_HTTP_HOST = "127.0.0.1"
+DEFAULT_HTTP_PORT = 8765
+MIN_HTTP_TOKEN_LENGTH = 32
 
 
 class ConfigError(RuntimeError):
@@ -70,3 +73,29 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         actor=actor,
         write_rate_per_minute=rate,
     )
+
+
+@dataclass(frozen=True)
+class HttpConfig:
+    """Settings for `--http` (sharing the server on a network). The token never appears in repr or logs."""
+
+    host: str
+    port: int
+    token: str = field(repr=False)
+
+
+def load_http_config(env: Mapping[str, str] | None = None) -> HttpConfig:
+    """Every caller shares one bearer token, so it is required and must be long enough not to guess."""
+    source = os.environ if env is None else env
+    token = source.get("BRAIN_MCP_HTTP_TOKEN", "").strip()
+    if len(token) < MIN_HTTP_TOKEN_LENGTH:
+        raise ConfigError(
+            f"BRAIN_MCP_HTTP_TOKEN must be set to at least {MIN_HTTP_TOKEN_LENGTH} characters to serve over HTTP. "
+            'Generate one with: python -c "import secrets; print(secrets.token_urlsafe(32))"'
+        )
+    try:
+        port = int(source.get("BRAIN_MCP_HTTP_PORT", "").strip() or DEFAULT_HTTP_PORT)
+    except ValueError as exc:
+        raise ConfigError("BRAIN_MCP_HTTP_PORT must be an integer.") from exc
+    host = source.get("BRAIN_MCP_HTTP_HOST", "").strip() or DEFAULT_HTTP_HOST
+    return HttpConfig(host=host, port=port, token=token)
