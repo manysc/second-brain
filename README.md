@@ -14,6 +14,16 @@ npm run mcp:start                                           # MCP Server
 
 Open `http://localhost:3000/dashboard`. The backend section below covers the one-time Python setup and seeding.
 
+### One-click start/stop (Windows)
+
+After the one-time setup (`backend/.venv` and `npm install`), double-click `scripts\start-second-brain.cmd` or `scripts\stop-second-brain.cmd`. Run `powershell -ExecutionPolicy Bypass -File scripts\second-brain.ps1 shortcuts` once to put both on the Desktop. Both wrappers call `scripts\second-brain.ps1` (`start`, `stop`, `status`, `shortcuts`):
+
+- **start** starts Docker Desktop if the engine is down, runs `docker compose up -d --wait`, then starts the backend (`uvicorn --reload`, :8000) and the UI (`next dev`, :3000) as hidden processes that log to `.run\logs\`. It then runs the MCP build check and opens `/dashboard`. A part that is already running is left alone, and a port held by some other program is reported instead.
+- **stop** ends the UI, the backend and every `brain-assistant` MCP process of this checkout, then runs `docker compose stop`. Containers and volumes are kept, and Docker Desktop stays up. It finds the processes by command line, so it also stops ones started by hand.
+- **The MCP server** is a stdio server: Claude Code and Claude Desktop each launch their own copy, so there is nothing to start. After a stop, reconnect it with `/mcp` (Claude Code) or restart Claude Desktop. The shared HTTP server (`npm run mcp:serve-http`, see "Share with colleagues") is never started by the launcher, because sharing is opt-in, but **stop** ends it too.
+
+(Changelog: added the one-click launcher.)
+
 Tests use synthetic fixtures in `backend/tests/fixtures/`, and `scripts/seed_seaweedfs.py` uploads whatever `data/*.json` exists.
 
 
