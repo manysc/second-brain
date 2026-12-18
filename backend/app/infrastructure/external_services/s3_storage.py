@@ -7,12 +7,20 @@ from functools import lru_cache
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ConnectionClosedError, EndpointConnectionError
+from botocore.exceptions import (
+    ConnectionClosedError,
+    EndpointConnectionError,
+    ResponseStreamingError,
+)
 
 from app.application.exceptions import ExtractSourceUnavailable, MalformedExtract
 from app.domain.value_objects.extraction import ExtractedMeeting
 from app.domain.value_objects.image_upload import ImageUpload
 from app.infrastructure.external_services.extraction_parser import parse_extract
+
+# Raised while S3 is unreachable or not ready. ResponseStreamingError covers a body that breaks off mid-read,
+# e.g. SeaweedFS right after a restart, before its volume server has registered with the master.
+_UNREACHABLE = (ConnectionClosedError, EndpointConnectionError, ResponseStreamingError)
 
 
 @dataclass(frozen=True)
@@ -124,13 +132,13 @@ class S3ExtractSource:
     def list_keys(self) -> list[str]:
         try:
             return list_extract_keys()
-        except (ConnectionClosedError, EndpointConnectionError) as error:
+        except _UNREACHABLE as error:
             raise ExtractSourceUnavailable(str(error)) from error
 
     def load(self, key: str) -> list[ExtractedMeeting]:
         try:
             text = fetch_object_text(key)
-        except (ConnectionClosedError, EndpointConnectionError) as error:
+        except _UNREACHABLE as error:
             raise ExtractSourceUnavailable(str(error)) from error
         try:
             return parse_extract(key, text)

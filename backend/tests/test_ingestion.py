@@ -5,9 +5,10 @@ from pathlib import Path
 
 import boto3
 import pytest
+from botocore.exceptions import ResponseStreamingError
 from moto import mock_aws
 
-from app.application.exceptions import MalformedExtract
+from app.application.exceptions import ExtractSourceUnavailable, MalformedExtract
 from app.domain.value_objects.extraction import ExtractedMeeting
 from app.infrastructure.external_services import s3_storage as s3_store
 from app.infrastructure.external_services.extraction_parser import parse_single_extract
@@ -263,3 +264,14 @@ def test_parse_meetings_from_s3_raises_for_a_partially_tagged_flattened_register
         with pytest.raises(MalformedExtract, match="lack the 'source meeting' annotation"):
             _parse(keys[0])
 
+
+
+def test_a_response_stream_broken_mid_read_reports_the_source_as_unavailable(monkeypatch):
+    # SeaweedFS right after a restart: the object is listed, but its body breaks off before the volume server
+    # registers. Reporting it as unavailable lets the startup ingest retry instead of giving up.
+    def broken_read(key):
+        raise ResponseStreamingError(error="Connection broken: IncompleteRead(0 bytes read, 402812 more expected)")
+
+    monkeypatch.setattr(s3_store, "fetch_object_text", broken_read)
+    with pytest.raises(ExtractSourceUnavailable):
+        S3ExtractSource().load("meetings/any.json")
