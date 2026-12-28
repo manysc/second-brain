@@ -11,11 +11,12 @@ One-time setup on a new machine. Commands are for Windows PowerShell, run from t
 - Git
 - Docker Desktop, running
 - Python 3.12 or later
+- [uv](https://docs.astral.sh/uv/), which installs the Python packages: `winget install --id=astral-sh.uv -e`, or `pip install uv` (on a Komatsu laptop, see the note below)
 - Node.js 20.9 or later (22 or 24 if you want to run the frontend tests)
 - Free ports 3000, 5050, 5432, 8000, 8333 and 23646
 - Optional: Claude Code, signed in, or an `ANTHROPIC_API_KEY`. Only the `/ask` page needs it.
 
-> **On a Komatsu laptop,** packages must come from KFrog, not from the public registries. Before steps 3 and 5, sign in with the JFrog CLI (`jf login`), then point both package managers at KFrog: `jf setup npm --server-id <id> --repo mts-npm` and `jf setup pip --server-id <id> --repo <KFrog PyPI repo>`. This does not cover step 4: `docker-compose.yml` names Docker Hub images directly, and the `seaweedfs-backup` image runs `pip install boto3` against PyPI while it builds. Arrange a KFrog source for those before you run it.
+> **On a Komatsu laptop,** packages must come from KFrog, not from the public registries. Before steps 3 and 5, sign in with the JFrog CLI (`jf login`), then point all three package managers at KFrog: `jf setup npm --server-id <id> --repo mts-npm`, `jf setup pip --server-id <id> --repo <KFrog PyPI repo>` and `jf setup uv --server-id <id> --repo <KFrog PyPI repo>`. **uv ignores pip's settings**, so with only pip set up, uv downloads from public PyPI. If `jf` does not accept `uv`, update the JFrog CLI. If uv is not installed yet, run the pip setup first, then `pip install uv`, which gets uv from KFrog too. This does not cover step 4: `docker-compose.yml` names Docker Hub images directly, and the `seaweedfs-backup` image runs `pip install boto3` against PyPI while it builds. Arrange a KFrog source for those before you run it.
 
 1. **Clone the repository.**
 
@@ -47,12 +48,14 @@ One-time setup on a new machine. Commands are for Windows PowerShell, run from t
 
    Do this before step 4. If `s3.json` is missing, Docker creates a folder with that name and the backups fail; to recover, delete the folder, create the file and run `docker compose up -d --force-recreate seaweedfs-backup`.
 
-3. **Install the backend packages.** This includes PyTorch, so it is a large download.
+3. **Install the backend packages.** This includes PyTorch, so it is a large download. On a Komatsu laptop, set up uv for KFrog first (see the note above).
 
    ```powershell
    python -m venv backend/.venv
-   backend\.venv\Scripts\python -m pip install -r backend/requirements.txt
+   uv pip install --python backend/.venv -r backend/requirements.txt
    ```
+
+   uv does not compile the packages during the install, so the first start of the backend is slower than later ones.
 
 4. **Load the sample meeting and start the Docker services.** The first command starts only SeaweedFS, the second creates the bucket and uploads `data/*.json`, and the third starts the other services. The backend ingests the files when it starts.
 
@@ -74,11 +77,13 @@ One-time setup on a new machine. Commands are for Windows PowerShell, run from t
 
 **Check that it works:** `http://localhost:3000/meetings` lists the sample meeting, `http://127.0.0.1:8000/docs` shows the API, and `npm run mcp:build` prints `build check passed`. If the meeting is missing, click **Ingest from SeaweedFS** on that page.
 
-**To update later:** run `git pull`, repeat the `pip install` command from step 3 and `npm install`, then restart the app. Database changes are applied when the backend starts.
+**To update later:** run `git pull`, repeat the `uv pip install` command from step 3 and `npm install`, then restart the app. Database changes are applied when the backend starts.
 
 **Next:** to use your knowledge base from Claude, see [Connect Claude Desktop](#connect-claude-desktop) or, for Claude Code, [docs/mcp-server.md](docs/mcp-server.md).
 
 (Changelog: added these install instructions, and corrected the Backend section, which said that `backend/.env` is committed and gave the wrong SeaweedFS port. A new `.gitattributes` keeps Unix line endings in `docker/`: on Windows, CRLF broke the weekly Postgres backup schedule and, in a fresh clone, the `postgres_backup` container's startup script. Step 4 now creates the bucket before it starts the backup services, because the first SeaweedFS backup failed on every new install.)
+
+(Changelog: the Python packages are now installed with uv instead of pip, which was 3 to 10 times faster in tests on a Windows laptop. The setup hints printed by the launcher scripts say the same. An existing `backend/.venv` keeps working and does not need to be recreated.)
 
 ## Run locally
 
@@ -113,7 +118,7 @@ The FastAPI backend in `backend/` loads meeting extraction files from a self-hos
 docker compose up -d seaweedfs
 cd backend
 python -m venv .venv && .venv\Scripts\activate  # or source .venv/bin/activate
-pip install -r requirements.txt
+uv pip install -r requirements.txt  # on a Komatsu laptop, set up uv for KFrog first (see Install)
 ```
 
 `backend/.env` is gitignored, so create it once ([Install](#install), step 2, has values that match the compose services). `python-dotenv` loads it automatically on startup. Override any of them with real shell env vars if needed:
@@ -276,9 +281,9 @@ so the first request after a restart doesn't stall on loading it.
 `sentence-transformers` fetches `all-MiniLM-L6-v2` from the Hugging Face Hub on first use and caches
 it under `~/.cache/huggingface`. On a network with a TLS-inspecting proxy (e.g. Zscaler):
 
-- `pip install pip-system-certs` fixes `CERTIFICATE_VERIFY_FAILED` errors by making Python trust the
+- `uv pip install --python backend/.venv pip-system-certs` fixes `CERTIFICATE_VERIFY_FAILED` errors by making Python trust the
   OS certificate store instead of only its bundled CA list.
-- `pip install "huggingface_hub[hf_xet]"` enables the faster `hf_xet` transfer backend, which can
+- `uv pip install --python backend/.venv "huggingface_hub[hf_xet]"` enables the faster `hf_xet` transfer backend, which can
   succeed where the default HTTP downloader stalls or is blocked; set `HF_HUB_DISABLE_XET=1` to force
   the legacy backend if `hf_xet` itself is the one being blocked.
 - Some proxies block only the CDN subdomain that serves the actual model weights (`huggingface.co`

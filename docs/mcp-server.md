@@ -19,7 +19,7 @@ Claude Code ──stdio──> scripts/mcp-server.mjs ──> python -m app.pres
 
 ## Prerequisites
 
-Node 20+ (launcher), Python 3.11+, Docker (Postgres with pgvector), `claude` CLI or the VS Code extension.
+Node 20+ (launcher), Python 3.11+, [uv](https://docs.astral.sh/uv/), Docker (Postgres with pgvector), `claude` CLI or the VS Code extension.
 
 ## Install
 
@@ -27,7 +27,7 @@ Node 20+ (launcher), Python 3.11+, Docker (Postgres with pgvector), `claude` CLI
 docker compose up -d                                   # Postgres + SeaweedFS
 cd backend
 python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt   # macOS/Linux: .venv/bin/python
+uv pip install --python .venv -r requirements.txt      # Komatsu laptop: set up uv for KFrog first (README, Install)
 cd .. && npm run mcp:build                             # expect "build check passed"
 ```
 
@@ -57,7 +57,7 @@ cd .. && npm run mcp:build                             # expect "build check pas
 | `npm run mcp:test` | Runs the MCP unit, contract and stdio integration tests (needs Postgres for the integration ones). |
 | `npm run mcp:inspect` | Opens the MCP Inspector against the server. |
 
-Optional lint and types: `pip install -r backend/requirements-dev.txt`, then, from `backend/`, `ruff check app/presentation/mcp` and `mypy app/presentation/mcp --ignore-missing-imports`.
+Optional lint and types: `uv pip install --python backend/.venv -r backend/requirements-dev.txt`, then, from `backend/`, `ruff check app/presentation/mcp` and `mypy app/presentation/mcp --ignore-missing-imports`.
 
 ## Claude Code configuration
 

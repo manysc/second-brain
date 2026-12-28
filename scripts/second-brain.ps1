@@ -134,7 +134,7 @@ function Test-McpServer {
 
 function Start-Stack {
     foreach ($required in @(
-            @{ Path = $Python; Fix = 'cd backend; python -m venv .venv; .venv\Scripts\python -m pip install -r requirements.txt' },
+            @{ Path = $Python; Fix = 'cd backend; python -m venv .venv; uv pip install --python .venv -r requirements.txt (needs uv; see Install in README.md, also for KFrog)' },
             @{ Path = (Join-Path $Root 'node_modules\next\dist\bin\next'); Fix = 'npm install' })) {
         if (-not (Test-Path $required.Path)) {
             Write-Fail "Missing $($required.Path). One-time setup: $($required.Fix)"

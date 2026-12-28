@@ -24,8 +24,8 @@ const python = process.env.BRAIN_MCP_PYTHON || venvPython;
 if (!existsSync(python)) {
   console.error(
     `brain-assistant MCP: Python interpreter not found at ${python}.\n` +
-      "Create it with: cd backend && python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt\n" +
-      "(use .venv/bin/python on macOS/Linux), or set BRAIN_MCP_PYTHON.",
+      "Create it with: cd backend && python -m venv .venv && uv pip install --python .venv -r requirements.txt\n" +
+      "(needs uv; see Install in README.md, also for KFrog), or set BRAIN_MCP_PYTHON.",
   );
   process.exit(2);
 }

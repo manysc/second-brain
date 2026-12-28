@@ -14,7 +14,7 @@ Three processes plus Docker; there is no single "start everything" script.
 
 ```bash
 docker compose up -d                       # Postgres (pgvector, host :5432) + SeaweedFS S3 (:8333, admin UI 127.0.0.1:23646) + pgAdmin (:5050) + backup sidecars (to ./backups)
-cd backend && python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt   # bin/python on macOS/Linux
+cd backend && python -m venv .venv && uv pip install --python .venv -r requirements.txt   # Komatsu laptop: set up uv for KFrog first (README, Install)
 cd backend && .venv/Scripts/python -m uvicorn app.main:app --reload   # API on :8000 (the Next app expects it there; override with API_BASE_URL)
 npm run dev                                # Next.js UI on :3000
 npm run lint                               # eslint, including the frontend layer-boundary rules
