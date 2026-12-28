@@ -54,12 +54,15 @@ One-time setup on a new machine. Commands are for Windows PowerShell, run from t
    backend\.venv\Scripts\python -m pip install -r backend/requirements.txt
    ```
 
-4. **Start the Docker services and load the sample meeting.** The second command creates the bucket and uploads `data/*.json`; the backend ingests the files when it starts.
+4. **Load the sample meeting and start the Docker services.** The first command starts only SeaweedFS, the second creates the bucket and uploads `data/*.json`, and the third starts the other services. The backend ingests the files when it starts.
 
    ```powershell
-   docker compose up -d --wait
+   docker compose up -d --wait seaweedfs
    backend\.venv\Scripts\python scripts/seed_seaweedfs.py
+   docker compose up -d --wait
    ```
+
+   Keep this order. The `seaweedfs-backup` service backs up the bucket as soon as it starts; if the bucket does not exist yet, that backup fails with `NoSuchBucket` and is not retried for 30 days. To recover, run `docker compose restart seaweedfs-backup` after the bucket exists.
 
 5. **Install the frontend packages.**
 
@@ -75,7 +78,7 @@ One-time setup on a new machine. Commands are for Windows PowerShell, run from t
 
 **Next:** to use your knowledge base from Claude, see [Connect Claude Desktop](#connect-claude-desktop) or, for Claude Code, [docs/mcp-server.md](docs/mcp-server.md).
 
-(Changelog: added these install instructions, and corrected the Backend section, which said that `backend/.env` is committed and gave the wrong SeaweedFS port. A new `.gitattributes` keeps Unix line endings in `docker/`: on Windows, CRLF broke the weekly Postgres backup schedule and, in a fresh clone, the `postgres_backup` container's startup script.)
+(Changelog: added these install instructions, and corrected the Backend section, which said that `backend/.env` is committed and gave the wrong SeaweedFS port. A new `.gitattributes` keeps Unix line endings in `docker/`: on Windows, CRLF broke the weekly Postgres backup schedule and, in a fresh clone, the `postgres_backup` container's startup script. Step 4 now creates the bucket before it starts the backup services, because the first SeaweedFS backup failed on every new install.)
 
 ## Run locally
 
