@@ -1,0 +1,2 @@
+# These files are copied into Linux containers, where CRLF breaks shell scripts and crontab entries.
+docker/** text eol=lf

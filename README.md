@@ -2,21 +2,96 @@
 
 An evidence-first meeting knowledge application. The first useful release turns the supplied `meeting-extract.json` into a browsable command center for atomic knowledge, persistent topics, review candidates, briefings, and conservative growth evidence.
 
+## Install
+
+One-time setup on a new machine. Commands are for Windows PowerShell, run from the repository root; on macOS/Linux use `backend/.venv/bin/python` instead of `backend\.venv\Scripts\python`, and `cp` instead of `Copy-Item`.
+
+**You need:**
+
+- Git
+- Docker Desktop, running
+- Python 3.12 or later
+- Node.js 20.9 or later (22 or 24 if you want to run the frontend tests)
+- Free ports 3000, 5050, 5432, 8000, 8333 and 23646
+- Optional: Claude Code, signed in, or an `ANTHROPIC_API_KEY`. Only the `/ask` page needs it.
+
+> **On a Komatsu laptop,** packages must come from KFrog, not from the public registries. Before steps 3 and 5, sign in with the JFrog CLI (`jf login`), then point both package managers at KFrog: `jf setup npm --server-id <id> --repo mts-npm` and `jf setup pip --server-id <id> --repo <KFrog PyPI repo>`. This does not cover step 4: `docker-compose.yml` names Docker Hub images directly, and the `seaweedfs-backup` image runs `pip install boto3` against PyPI while it builds. Arrange a KFrog source for those before you run it.
+
+1. **Clone the repository.**
+
+   ```powershell
+   git clone https://github.com/manysc/second-brain.git
+   cd second-brain
+   ```
+
+2. **Create the two local config files.** Git ignores both, so a fresh clone does not have them. The credentials below are the development ones that `docker-compose.yml` sets up.
+
+   Create `backend/.env` with:
+
+   ```dotenv
+   DATABASE_URL=postgresql+psycopg://second_brain:second_brain@127.0.0.1:5432/second_brain
+   S3_BUCKET=second-brain
+   S3_PREFIX=meetings/
+   S3_IMAGES_PREFIX=images/
+   S3_ENDPOINT_URL=http://127.0.0.1:8333
+   S3_REGION=us-east-1
+   AWS_ACCESS_KEY_ID=second_brain
+   AWS_SECRET_ACCESS_KEY=second_brain_dev_secret
+   ```
+
+   Then create the backup service's config, and in the new file set `access_key` to `second_brain` and `secret_key` to `second_brain_dev_secret`:
+
+   ```powershell
+   Copy-Item docker/seaweedfs-backup/s3.json.example docker/seaweedfs-backup/s3.json
+   ```
+
+   Do this before step 4. If `s3.json` is missing, Docker creates a folder with that name and the backups fail; to recover, delete the folder, create the file and run `docker compose up -d --force-recreate seaweedfs-backup`.
+
+3. **Install the backend packages.** This includes PyTorch, so it is a large download.
+
+   ```powershell
+   python -m venv backend/.venv
+   backend\.venv\Scripts\python -m pip install -r backend/requirements.txt
+   ```
+
+4. **Start the Docker services and load the sample meeting.** The second command creates the bucket and uploads `data/*.json`; the backend ingests the files when it starts.
+
+   ```powershell
+   docker compose up -d --wait
+   backend\.venv\Scripts\python scripts/seed_seaweedfs.py
+   ```
+
+5. **Install the frontend packages.**
+
+   ```powershell
+   npm install
+   ```
+
+6. **Start the app.** On Windows, double-click `scripts\start-second-brain.cmd`, or run the commands in [Run locally](#run-locally). The backend creates the database tables on its first start, and downloads the embedding model from Hugging Face. If that download is blocked, the app still works with a simpler offline fallback (see [Hugging Face download troubleshooting](#hugging-face-download-troubleshooting)).
+
+**Check that it works:** `http://localhost:3000/meetings` lists the sample meeting, `http://127.0.0.1:8000/docs` shows the API, and `npm run mcp:build` prints `build check passed`. If the meeting is missing, click **Ingest from SeaweedFS** on that page.
+
+**To update later:** run `git pull`, repeat the `pip install` command from step 3 and `npm install`, then restart the app. Database changes are applied when the backend starts.
+
+**Next:** to use your knowledge base from Claude, see [Connect Claude Desktop](#connect-claude-desktop) or, for Claude Code, [docs/mcp-server.md](docs/mcp-server.md).
+
+(Changelog: added these install instructions, and corrected the Backend section, which said that `backend/.env` is committed and gave the wrong SeaweedFS port. A new `.gitattributes` keeps Unix line endings in `docker/`: on Windows, CRLF broke the weekly Postgres backup schedule and, in a fresh clone, the `postgres_backup` container's startup script.)
+
 ## Run locally
+
+After the one-time [Install](#install):
 
 ```bash
 docker compose up -d                                        # Postgres (pgvector) + SeaweedFS
 cd backend && .venv/Scripts/python -m uvicorn app.main:app --reload   # API on :8000 (bin/python on macOS/Linux)
-npm install
-npm run dev                                                 # UI on :3000
-npm run mcp:start                                           # MCP Server
+npm run dev                                                 # UI on :3000, in a second terminal at the repository root
 ```
 
-Open `http://localhost:3000/dashboard`. The backend section below covers the one-time Python setup and seeding.
+Open `http://localhost:3000/dashboard`. The MCP server needs no start command: Claude Code and Claude Desktop launch it themselves.
 
 ### One-click start/stop (Windows)
 
-After the one-time setup (`backend/.venv` and `npm install`), double-click `scripts\start-second-brain.cmd` or `scripts\stop-second-brain.cmd`. Run `powershell -ExecutionPolicy Bypass -File scripts\second-brain.ps1 shortcuts` once to put both on the Desktop. Both wrappers call `scripts\second-brain.ps1` (`start`, `stop`, `status`, `shortcuts`):
+After the one-time [Install](#install), double-click `scripts\start-second-brain.cmd` or `scripts\stop-second-brain.cmd`. Run `powershell -ExecutionPolicy Bypass -File scripts\second-brain.ps1 shortcuts` once to put both on the Desktop. Both wrappers call `scripts\second-brain.ps1` (`start`, `stop`, `status`, `shortcuts`):
 
 - **start** starts Docker Desktop if the engine is down, runs `docker compose up -d --wait`, then starts the backend (`uvicorn --reload`, :8000) and the UI (`next dev`, :3000) as hidden processes that log to `.run\logs\`. It then runs the MCP build check and opens `/dashboard`. A part that is already running is left alone, and a port held by some other program is reported instead.
 - **stop** ends the UI, the backend and every `brain-assistant` MCP process of this checkout, then runs `docker compose stop`. Containers and volumes are kept, and Docker Desktop stays up. It finds the processes by command line, so it also stops ones started by hand.
@@ -38,14 +113,15 @@ python -m venv .venv && .venv\Scripts\activate  # or source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-`backend/.env` is committed with working defaults that match the `seaweedfs` compose service (`python-dotenv` loads it automatically on startup, so these survive process restarts). Override any of them with real shell env vars if needed:
+`backend/.env` is gitignored, so create it once ([Install](#install), step 2, has values that match the compose services). `python-dotenv` loads it automatically on startup. Override any of them with real shell env vars if needed:
 
 | Variable | Purpose | Example |
 | --- | --- | --- |
+| `DATABASE_URL` | Postgres connection string (required) | `postgresql+psycopg://second_brain:second_brain@127.0.0.1:5432/second_brain` |
 | `S3_BUCKET` | Bucket holding meeting extract JSON files (required) | `second-brain` |
 | `S3_PREFIX` | Key prefix to list under (optional) | `meetings/` |
 | `S3_IMAGES_PREFIX` | Key prefix for images attached to topics (optional, defaults to `images/`) | `images/` |
-| `S3_ENDPOINT_URL` | SeaweedFS S3 gateway URL (required) | `http://localhost:8334` |
+| `S3_ENDPOINT_URL` | SeaweedFS S3 gateway URL (required) | `http://127.0.0.1:8333` |
 | `S3_REGION` | Arbitrary region (SeaweedFS doesn't validate it) | `us-east-1` |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Must match an identity in the `seaweedfs` compose service's config | `second_brain` / `second_brain_dev_secret` |
 | `INGEST_ON_STARTUP` | Ingest all S3 extraction files into Postgres every time the backend starts (set `false` to skip, e.g. for tests/CI without S3 configured) | `true` |
@@ -327,9 +403,10 @@ Claude Desktop can use the same `brain-assistant` MCP server as Claude Code. Des
 
 1. Generate a token: `backend/.venv/Scripts/python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 2. Add it to `backend/.env` as `BRAIN_MCP_HTTP_TOKEN=<token>`, plus `BRAIN_MCP_HTTP_HOST=0.0.0.0`. The default host, `127.0.0.1`, accepts connections only from your own machine. The port defaults to `8765` (`BRAIN_MCP_HTTP_PORT`).
-3. Allow the port through Windows Firewall from an admin PowerShell (check with IT that serving from your laptop is acceptable first): `New-NetFirewallRule -DisplayName "second-brain MCP" -Direction Inbound -Protocol TCP -LocalPort 8765 -Action Allow -Profile Domain`.
-4. With `docker compose up -d` running, start the server with `npm run mcp:serve-http` and leave the terminal open. It logs `serving read-only over HTTP at …`, and each request after that with the caller's IP. Colleagues use `http://<your-hostname>:8765/mcp` (run `hostname` to get yours).
-5. Send each colleague the URL and the token in a direct message, not a channel.
+3. Allow the port through Windows Firewall from an admin PowerShell (check with IT that serving from your laptop is acceptable first). Use the profile that `Get-NetConnectionProfile` shows for the company network, which is often `Private` rather than `Domain`: `New-NetFirewallRule -DisplayName "second-brain MCP" -Direction Inbound -Protocol TCP -LocalPort 8765 -Action Allow -Profile Private,Domain`.
+4. With `docker compose up -d` running, start the server with `npm run mcp:serve-http` and leave the terminal open. It logs `Uvicorn running on http://0.0.0.0:8765`, and each request after that with the caller's IP. Colleagues use `http://<your-hostname-or-IP>:8765/mcp`. If your machine name is not in the company DNS (`Resolve-DnsName <hostname>` fails), give them your IP address from `ipconfig`, and send it again whenever it changes.
+5. Before setting anything up, have the colleague check that they can reach you: `Test-NetConnection <your-hostname-or-IP> -Port 8765` should report `TcpTestSucceeded : True`.
+6. Send each colleague the URL and the token in a direct message, not a channel.
 
 To stop sharing, press Ctrl+C. To cut off everyone who has the token, change `BRAIN_MCP_HTTP_TOKEN` and restart. Colleagues lose access whenever your laptop sleeps, leaves the network or stops Docker.
 
@@ -357,7 +434,8 @@ To stop sharing, press Ctrl+C. To cut off everyone who has the token, change `BR
 **On a colleague's machine: Claude Code.** It connects directly, with no bridge: `claude mcp add --transport http --scope user second-brain http://<your-hostname>:8765/mcp --header "Authorization: Bearer <token>"`.
 
 **Limits.**
-- The connection is plain HTTP, so the token and the results cross the network unencrypted. Share only on the company network or VPN.
+- The connection is plain HTTP, so the token and the results cross the network unencrypted. Share only on the company network.
+- **Not over Cisco AnyConnect.** The VPN client refuses incoming connections to its own address (seen 2026-12-18: the server answered on `127.0.0.1` and on the Wi-Fi address, but its VPN address refused the connection even from the same laptop). Sharing from a laptop works only when it sits on the office network itself. Otherwise, run the server on a host the team can reach.
 - Everyone uses the same token, so the server cannot tell colleagues apart; the request log shows only IP addresses.
 
 (Changelog: new `--http` mode for the MCP server (`npm run mcp:serve-http`): it serves the same tools over the MCP SDK's streamable HTTP transport at `/mcp` and requires a bearer token, checked by `SharedTokenVerifier` in `backend/app/presentation/mcp/server.py` (`BRAIN_MCP_HTTP_TOKEN`, 32 or more characters). It listens on `127.0.0.1:8765` unless `BRAIN_MCP_HTTP_HOST`/`BRAIN_MCP_HTTP_PORT` say otherwise, and is always read-only. The stdio server is unchanged.)
