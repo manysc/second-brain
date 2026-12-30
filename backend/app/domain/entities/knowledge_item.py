@@ -69,6 +69,8 @@ class KnowledgeItem:
     manual_override: ManualPriorityOverride | None = ReadOnly()  # type: ignore[assignment]
     tags: tuple[str, ...] = ReadOnly()  # type: ignore[assignment]
     notes: tuple[Note, ...] = ReadOnly()  # type: ignore[assignment]
+    # only on items added by hand: the others are as old as their meeting
+    created_at: str | None = ReadOnly()  # type: ignore[assignment]
 
     def __init__(
         self,
@@ -94,6 +96,7 @@ class KnowledgeItem:
         manual_override: ManualPriorityOverride | None = None,
         tags: Sequence[str] = (),
         notes: Sequence[Note] = (),
+        created_at: str | None = None,
     ) -> None:
         self._id = id
         self._meeting_id = meeting_id
@@ -116,6 +119,7 @@ class KnowledgeItem:
         self._manual_override = manual_override
         self._tags = tuple(tags)
         self._notes = tuple(notes)
+        self._created_at = created_at
 
     # -- factories -------------------------------------------------------------------------------------
 
@@ -131,6 +135,7 @@ class KnowledgeItem:
         due_date: str | None,
         rationale: str | None,
         embedding: Embedding,
+        created_at: str,
     ) -> KnowledgeItem:
         """An item a person wrote directly under a topic. It hangs off the synthetic manual meeting."""
         return cls(
@@ -148,6 +153,7 @@ class KnowledgeItem:
             rationale=rationale,
             evidence=Evidence(quote="Added manually"),
             embedding=embedding,
+            created_at=created_at,
         )
 
     @classmethod

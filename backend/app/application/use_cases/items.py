@@ -59,9 +59,11 @@ class ListItems:
     def __call__(
         self, item_type: str | None = None, status: str | None = None, priority: str | None = None
     ) -> list[KnowledgeItemDTO]:
-        """Every item, newest meeting first, optionally filtered by type, Open/Closed status and priority."""
+        """Every item, newest first (by its meeting's date, or its own when added by hand), optionally filtered by
+        type, Open/Closed status and priority."""
         with self.uow() as uow:
-            items = [item for meeting in assembler.load_meetings(uow) for item in meeting.items]
+            dated = [(item.created_at or meeting.date, item) for meeting in assembler.load_meetings(uow) for item in meeting.items]
+        items = [item for _, item in sorted(dated, key=lambda pair: pair[0], reverse=True)]
         return filter_items(items, item_type=item_type, status=status, priority=priority)
 
 
@@ -118,6 +120,7 @@ class CreateItem:
                 due_date=new_item.due_date,
                 rationale=new_item.rationale,
                 embedding=self.embedder.embed_text(new_item.description),
+                created_at=self.clock.now().isoformat(),
             )
             uow.items.add(item)
             uow.commit()

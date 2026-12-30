@@ -52,6 +52,8 @@ class KnowledgeItemDTO:
     manual_override: ManualPriorityOverride | None
     notes: tuple[NoteDTO, ...]
     tags: tuple[str, ...]
+    # only on items added by hand
+    created_at: str | None = None
 
 
 @dataclass(frozen=True)

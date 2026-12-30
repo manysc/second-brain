@@ -109,8 +109,9 @@ class SqlAlchemyKnowledgeItemRepository:
         if suggested_topic is None:
             stmt = (
                 select(KnowledgeItemRow)
+                .join(MeetingRow)
                 .where(KnowledgeItemRow.suggested_topic.is_not(None))
-                .order_by(KnowledgeItemRow.id)
+                .order_by(MeetingRow.date.desc(), KnowledgeItemRow.id)
             )
         else:
             stmt = select(KnowledgeItemRow).where(KnowledgeItemRow.suggested_topic == suggested_topic)

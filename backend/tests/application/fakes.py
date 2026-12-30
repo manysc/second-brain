@@ -84,7 +84,9 @@ class _Items:
 
     def list_with_proposal(self, suggested_topic=None):
         if suggested_topic is None:
-            return self._out(sorted((i for i in self._s.items.values() if i.suggested_topic), key=lambda i: i.id))
+            dates = {m.id: m.date for m in self._s.meetings.values()}
+            proposed = sorted((i for i in self._s.items.values() if i.suggested_topic), key=lambda i: i.id)
+            return self._out(sorted(proposed, key=lambda i: dates.get(i.meeting_id, ""), reverse=True))
         return self._out(i for i in self._s.items.values() if i.suggested_topic == suggested_topic)
 
     def count_by_topic(self, topic_id):

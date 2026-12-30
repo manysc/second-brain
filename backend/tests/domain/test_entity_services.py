@@ -118,11 +118,23 @@ def test_follow_up_leaves_out_items_with_no_activity_inside_the_age_window():
         make.item("gone:Q-1", type="QUESTION"),  # its meeting has no known date
     ]
     selection = _select([make.topic()], items, meeting_dates=DATES, max_age_days=30)
-    assert _ids(selection) == ["gone:Q-1", "new:Q-1", "old:Q-2", "old:Q-3", "manual:A-1", "old:A-1"]
+    assert _ids(selection) == ["new:Q-1", "old:Q-2", "old:Q-3", "old:A-1", "manual:A-1", "gone:Q-1"]
     assert selection.hidden_stale_count == 3
 
     without_cut_off = _select([make.topic()], items, meeting_dates=DATES)
     assert len(_ids(without_cut_off)) == len(items) and without_cut_off.hidden_stale_count == 0
+
+
+def test_follow_up_items_go_newest_meeting_first_whatever_their_type_or_due_date():
+    items = [
+        make.item("old:Q-1", type="QUESTION"),
+        make.item("old:A-1", type="ACTION", due_date="2026-05-10"),
+        make.item("new:A-1", type="ACTION", due_date="2026-06-18"),
+        make.item("new:Q-1", type="QUESTION"),
+        make.item("manual:A-1", type="ACTION", created_at="2026-06-12T09:00:00+00:00"),  # its own date counts
+    ]
+    ordered = _ids(_select([make.topic()], items, meeting_dates=DATES))
+    assert ordered == ["manual:A-1", "new:Q-1", "new:A-1", "old:Q-1", "old:A-1"]
 
 
 def test_an_item_is_stale_only_past_the_window_and_never_without_a_date():

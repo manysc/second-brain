@@ -15,7 +15,7 @@ import { AddItemForm } from "@/Presentation/Components/AddItemForm";
 import { EditItemForm } from "@/Presentation/Components/EditItemForm";
 import { addTopicImageAction, addTopicNoteAction, deleteTopicAction, deleteTopicImageAction, deleteTopicNoteAction, recalculatePriorityAction, setTopicStatusAction, updateTopicAction, updateTopicNoteAction } from "@/Presentation/Controllers/topicActions";
 import { orNotFound } from "@/Presentation/pageSupport";
-import { type KnowledgeItem, canDeleteTopic, isUncategorized, sortByMeetingDateDesc } from "@/Domain";
+import { type KnowledgeItem, canDeleteTopic, isUncategorized, sortNewestFirst } from "@/Domain";
 
 const DEFAULT_UNCATEGORIZED_LIMIT = 25;
 const SHOW_MORE_STEP = 50;
@@ -38,8 +38,9 @@ export default async function TopicDetail({
   const uncategorized = isUncategorized(topic);
   const suggestions = uncategorized ? await useCases.suggestItemTopics() : [];
   const meetingDateById = new Map(meetings.map((m) => [m.id, m.date]));
-  const newestFirst = (type: KnowledgeItem["type"]) =>
-    sortByMeetingDateDesc(topic.items.filter((i) => i.type === type), meetingDateById);
+  const items = sortNewestFirst(topic.items, meetingDateById);
+  const latest = items[0];
+  const newestFirst = (type: KnowledgeItem["type"]) => items.filter((i) => i.type === type);
   const ideas = newestFirst("IDEA");
   const decisions = newestFirst("DECISION");
   const actions = newestFirst("ACTION");
@@ -172,19 +173,19 @@ export default async function TopicDetail({
       <RelatedTopics topics={relatedTopics} />
       <section className="topic-situation">
         <p className="eyebrow">Current situation</p>
-        <h2>{topic.items[0]?.description ?? "No items assigned yet"}</h2>
+        <h2>{latest?.description ?? "No items assigned yet"}</h2>
         <p>
           Known: this thread connects to {ideas.length} ideas, {decisions.length} decisions, {actions.length} actions
           and {questions.length} unresolved questions. Inferred synthesis is intentionally conservative until more
           meetings arrive.
         </p>
-        {topic.items[0] ? (
+        {latest ? (
           <details className="evidence">
             <summary>View evidence</summary>
-            <blockquote>“{topic.items[0].evidence.quote}”</blockquote>
+            <blockquote>“{latest.evidence.quote}”</blockquote>
             <small>
-              {topic.items[0].evidence.speaker ?? "Speaker uncertain"} ·{" "}
-              {topic.items[0].evidence.timestamp ?? "Timestamp unavailable"}
+              {latest.evidence.speaker ?? "Speaker uncertain"} ·{" "}
+              {latest.evidence.timestamp ?? "Timestamp unavailable"}
             </small>
           </details>
         ) : null}

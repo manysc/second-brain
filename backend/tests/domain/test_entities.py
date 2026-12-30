@@ -43,13 +43,14 @@ def test_state_cannot_be_assigned_from_outside(entity):
 def test_manual_item_hangs_off_the_manual_meeting_with_high_confidence():
     created = KnowledgeItem.manual(
         unique_id="u1", topic=make.topic(), type="ACTION", description="Call vendor", owner="Ana", due_date="2026-07-01",
-        rationale=None, embedding=[0.1],
+        rationale=None, embedding=[0.1], created_at="2026-06-15T09:00:00+00:00",
     )
     assert (created.id, created.meeting_id, created.is_manual) == ("manual:u1", "manual", True)
     assert (created.topic_id, created.theme, created.status, created.confidence) == ("t1", "Launch", "Open", "HIGH")
     assert created.stakeholders == ("Ana",) and created.evidence == Evidence(quote="Added manually")
     ownerless = KnowledgeItem.manual(
-        unique_id="u2", topic=make.topic(), type="IDEA", description="x", owner=None, due_date=None, rationale=None, embedding=[0.1]
+        unique_id="u2", topic=make.topic(), type="IDEA", description="x", owner=None, due_date=None, rationale=None, embedding=[0.1],
+        created_at="2026-06-15T09:00:00+00:00",
     )
     assert ownerless.stakeholders == ()
 

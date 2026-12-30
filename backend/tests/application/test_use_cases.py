@@ -173,6 +173,7 @@ def test_adding_an_item_by_hand_creates_the_manual_meeting_once_and_recalculates
     seed_topics(world)
     created = world.app.create_item("billing", NewItem(type="ACTION", description="Call the vendor", owner="Ana"))
     assert created.id == "manual:id-1" and created.meeting_id == "manual"
+    assert created.created_at == world.clock.now().isoformat()
     assert (created.status, created.confidence, created.stakeholders, created.topic_name) == ("Open", "HIGH", ("Ana",), "Billing")
     assert world.db.state.meetings["manual"].date == "2026-06-15"
     assert world.db.topic("billing").calculation is not None  # recalculated after the commit
@@ -195,6 +196,16 @@ def test_editing_re_embeds_only_when_the_description_changes(world):
         world.app.update_item("m1:A-1", ItemEdit(fields=frozenset({"type"}), type="IDEA"))
     with pytest.raises(ItemNotFound):
         world.app.update_item("nope", ItemEdit(fields=frozenset({"owner"}), owner="x"))
+
+
+def test_items_are_listed_newest_first_with_manual_ones_by_their_own_date(world):
+    world.db.seed(
+        make.topic(), Meeting(id="old", title="Old", date="2026-05-01", source_url="x"),
+        Meeting(id="new", title="New", date="2026-06-10", source_url="x"), Meeting.manual("2026-01-01"),
+        make.item("old:A-1"), make.item("manual:A-1", created_at="2026-05-20T09:00:00+00:00"),
+        make.item("manual:A-2", created_at="2026-06-12T09:00:00+00:00"), make.item("new:A-1"),
+    )
+    assert [item.id for item in world.app.list_items()] == ["manual:A-2", "new:A-1", "manual:A-1", "old:A-1"]
 
 
 def test_only_manual_items_can_be_deleted(world):

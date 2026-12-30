@@ -64,6 +64,7 @@ def test_create_item_of_each_type(db_ready, item_type):
 
         reloaded = brain.get_topic(topic.id)
         assert [i.id for i in reloaded.items] == [item.id]
+        assert item.created_at and reloaded.items[0].created_at == item.created_at
     finally:
         _cleanup(topic.id, item_ids)
 

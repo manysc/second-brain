@@ -149,8 +149,8 @@ class BuildGraph:
 
 @dataclass(frozen=True)
 class GetFollowUp:
-    """Ranks topics by priority/score and surfaces only the items worth raising at the next meeting
-    (see domain.services.follow_up).
+    """Ranks topics by priority/score and surfaces only the items worth raising at the next meeting, newest
+    meeting first (see domain.services.follow_up).
 
     Items with no activity in `max_age_days` are left out and counted; None or 0 turns that off. `stakeholders`
     (names), `meeting_ids` and `topic_ids` narrow the digest: any value within one of them, all of them together.
@@ -173,12 +173,11 @@ class GetFollowUp:
             topics, items_by_topic = assembler.load_topics(uow)
             escalations = recent_escalations(uow, self.clock, ESCALATION_WINDOW_DAYS)
             meeting_dates: dict[str, date] = {}
-            if cutoff is not None:
-                used_meeting_ids = sorted({item.meeting_id for items in items_by_topic.values() for item in items})
-                for meeting_id, raw_date in uow.meetings.dates_by_id(used_meeting_ids).items():
-                    meeting_date = parse_iso_date(raw_date)
-                    if meeting_date is not None:
-                        meeting_dates[meeting_id] = meeting_date
+            used_meeting_ids = sorted({item.meeting_id for items in items_by_topic.values() for item in items})
+            for meeting_id, raw_date in uow.meetings.dates_by_id(used_meeting_ids).items():
+                meeting_date = parse_iso_date(raw_date)
+                if meeting_date is not None:
+                    meeting_dates[meeting_id] = meeting_date
         now = self.clock.now()
         selection = select_follow_ups(
             topics,

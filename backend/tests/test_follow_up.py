@@ -156,6 +156,15 @@ def test_follow_up_items_ordered_questions_then_actions_then_decisions(follow_up
     assert ordered_ids.index(follow_up_scenario["a_overdue"]) < ordered_ids.index(follow_up_scenario["d1"])
 
 
+def test_follow_up_items_go_newest_meeting_first_also_without_the_age_cut_off(follow_up_scenario):
+    response = brain.get_follow_up(limit=1000, max_age_days=0)
+    topic_a = _topics_by_id(response, follow_up_scenario["topic_a"])
+    assert topic_a is not None
+    assert [item.id for item in topic_a.follow_up_items] == [
+        follow_up_scenario[key] for key in ("q1", "a_overdue", "d1", "q_old")
+    ]
+
+
 def test_cross_topic_related_item_surfaced(follow_up_scenario):
     response = brain.get_follow_up(limit=1000)
     topic_a = _topics_by_id(response, follow_up_scenario["topic_a"])

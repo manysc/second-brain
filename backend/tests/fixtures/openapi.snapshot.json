@@ -646,6 +646,17 @@
             "title": "Confidence",
             "type": "string"
           },
+          "createdAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdat"
+          },
           "description": {
             "title": "Description",
             "type": "string"

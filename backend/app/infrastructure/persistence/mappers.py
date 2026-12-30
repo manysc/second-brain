@@ -154,6 +154,7 @@ def item_from_row(row: KnowledgeItemRow, *, with_embedding: bool = True) -> Know
         manual_override=_override(row.manual_priority_override, row.manual_override_reason, row.manual_override_at),
         tags=row.tags or [],
         notes=_notes(row.notes),
+        created_at=row.created_at,
     )
 
 
@@ -197,7 +198,7 @@ def apply_item(item: KnowledgeItem, row: KnowledgeItemRow, *, write_embedding: b
 
 
 def new_item_row(item: KnowledgeItem) -> KnowledgeItemRow:
-    row = KnowledgeItemRow(id=item.id, stakeholders=[], related_ids=[], tags=[])
+    row = KnowledgeItemRow(id=item.id, stakeholders=[], related_ids=[], tags=[], created_at=item.created_at)
     apply_item(item, row, write_embedding=True, write_override=True)
     return row
 

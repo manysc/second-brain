@@ -33,6 +33,8 @@ export type KnowledgeItem = {
   manualOverride: ManualPriorityOverride | null;
   notes: Note[];
   tags: string[];
+  // only on items added by hand: the others are as old as their meeting
+  createdAt?: string | null;
 };
 
 // Items added by hand live on a synthetic meeting (see backend MANUAL_MEETING_ID).
@@ -48,14 +50,15 @@ export function otherStakeholders(item: Pick<KnowledgeItem, "owner" | "stakehold
   return item.stakeholders.filter((name) => name !== item.owner);
 }
 
-/** Items only carry a meetingId, so recency comes from the meeting's date; items of unknown meetings go last. */
-export function sortByMeetingDateDesc<T extends Pick<KnowledgeItem, "meetingId">>(
+/** An item is as recent as its meeting, or as its own creation when added by hand (those all share one meeting).
+ * Items with neither date go last. */
+export function sortNewestFirst<T extends Pick<KnowledgeItem, "meetingId" | "createdAt">>(
   items: readonly T[],
   meetingDateById: ReadonlyMap<string, string>,
 ): T[] {
   return [...items].sort((a, b) => {
-    const dateA = meetingDateById.get(a.meetingId);
-    const dateB = meetingDateById.get(b.meetingId);
+    const dateA = a.createdAt ?? meetingDateById.get(a.meetingId);
+    const dateB = b.createdAt ?? meetingDateById.get(b.meetingId);
     if (!dateA && !dateB) return 0;
     if (!dateA) return 1;
     if (!dateB) return -1;

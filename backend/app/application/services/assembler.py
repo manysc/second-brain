@@ -50,6 +50,7 @@ def item_dto(item: KnowledgeItem, topic: Topic | None) -> KnowledgeItemDTO:
         manual_override=item.manual_override,
         notes=note_dtos(item.notes),
         tags=item.tags,
+        created_at=item.created_at,
     )
 
 

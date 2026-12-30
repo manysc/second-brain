@@ -94,6 +94,8 @@ class KnowledgeItemRow(Base):
     manual_override_at: Mapped[str | None] = mapped_column(String, nullable=True)
     # free-text labels set by a human; stored normalised (see models.normalize_tag)
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default="{}")
+    # only on items added by hand: the others are as old as their meeting
+    created_at: Mapped[str | None] = mapped_column(String, nullable=True)
 
     meeting: Mapped[MeetingRow] = relationship(back_populates="items")
     topic: Mapped[TopicRow | None] = relationship(back_populates="items")

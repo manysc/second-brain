@@ -122,10 +122,13 @@ def is_action_due(item: KnowledgeItem, reference_date: date, due_soon_days: int)
     return due <= reference_date + timedelta(days=due_soon_days)
 
 
-def follow_up_sort_key(item: KnowledgeItem) -> tuple[int, date, str]:
-    """Questions first, then actions (overdue/undated first via ascending due date), then decisions."""
+def follow_up_sort_key(item: KnowledgeItem, meeting_date: date | None) -> tuple[int, int, date, str]:
+    """Newest first, like the topic page: by the meeting's date, or its own for an item added by hand (unknown
+    dates last). Within a day: questions, then actions (overdue/undated first via ascending due date), then
+    decisions."""
+    added = parse_iso_date(item.created_at) or meeting_date or date.min
     type_rank = {"QUESTION": 0, "ACTION": 1, "DECISION": 2}.get(item.type, 3)
-    return (type_rank, parse_iso_date(item.due_date) or date.min, item.id)
+    return (-added.toordinal(), type_rank, parse_iso_date(item.due_date) or date.min, item.id)
 
 
 def select_follow_ups(
@@ -140,11 +143,12 @@ def select_follow_ups(
     max_age_days: int | None = None,
     scope: FollowUpScope | None = None,
 ) -> FollowUpSelection:
-    """`recent_escalations` must be newest first. Topics are ranked by effective priority, then score.
+    """`recent_escalations` must be newest first. Topics are ranked by effective priority, then score,
+    and the items in each go newest first by `meeting_dates` (meeting id -> date).
 
-    With `max_age_days`, items that are stale against `meeting_dates` (meeting id -> date) are left out and
-    counted. `scope` keeps only the items it covers and ranks only the topics it covers; items listed as related
-    from other topics may still come from outside those topics."""
+    With `max_age_days`, items that are stale against `meeting_dates` are left out and counted. `scope` keeps
+    only the items it covers and ranks only the topics it covers; items listed as related from other
+    topics may still come from outside those topics."""
     meeting_dates = meeting_dates or {}
     scope = scope or FollowUpScope()
     item_by_id: dict[str, KnowledgeItem] = {}
@@ -211,7 +215,8 @@ def select_follow_ups(
         if not scope.covers_topic(topic.id):
             continue
         follow_up_items = sorted(
-            (item for item in items_by_topic.get(topic.id, ()) if item.id in follow_up_ids), key=follow_up_sort_key
+            (item for item in items_by_topic.get(topic.id, ()) if item.id in follow_up_ids),
+            key=lambda item: follow_up_sort_key(item, meeting_dates.get(item.meeting_id)),
         )
         if follow_up_items:
             ranked.append((topic, follow_up_items))

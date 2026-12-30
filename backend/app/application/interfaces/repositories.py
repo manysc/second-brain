@@ -42,8 +42,8 @@ class KnowledgeItemRepository(Protocol):
     def list_by_topics(self, topic_ids: Sequence[str]) -> list[KnowledgeItem]: ...
 
     def list_with_proposal(self, suggested_topic: str | None = None) -> list[KnowledgeItem]:
-        """Items still waiting for a decision on a proposed topic name: every such item ordered by id, or only
-        the ones proposed under `suggested_topic`."""
+        """Items still waiting for a decision on a proposed topic name: every such item, newest meeting first,
+        or only the ones proposed under `suggested_topic`."""
         ...
 
     def count_by_topic(self, topic_id: str) -> int: ...

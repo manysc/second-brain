@@ -13,7 +13,7 @@ import {
   isPriorityLevel,
   isUncategorized,
   otherStakeholders,
-  sortByMeetingDateDesc,
+  sortNewestFirst,
   stakeholderOptions,
   tagProblem,
   toSuggestionRow,
@@ -39,8 +39,19 @@ describe("knowledge items", () => {
   it("orders items by meeting date, newest first, with undated meetings last", () => {
     const dates = new Map([["old", "2026-01-01"], ["new", "2026-03-01"]]);
     const items = [item({ id: "a", meetingId: "old" }), item({ id: "b", meetingId: "manual" }), item({ id: "c", meetingId: "new" })];
-    expect(sortByMeetingDateDesc(items, dates).map((i) => i.id)).toEqual(["c", "a", "b"]);
+    expect(sortNewestFirst(items, dates).map((i) => i.id)).toEqual(["c", "a", "b"]);
     expect(items.map((i) => i.id)).toEqual(["a", "b", "c"]); // the input is left as it was
+  });
+
+  it("orders items added by hand by their own creation date, not by the meeting they share", () => {
+    const dates = new Map([["manual", "2026-01-01"], ["m", "2026-03-01"]]);
+    const items = [
+      item({ id: "first", meetingId: "manual", createdAt: "2026-02-01T09:00:00+00:00" }),
+      item({ id: "extracted", meetingId: "m" }),
+      item({ id: "same day", meetingId: "manual", createdAt: "2026-03-01T09:00:00+00:00" }),
+      item({ id: "later that day", meetingId: "manual", createdAt: "2026-03-01T10:00:00+00:00" }),
+    ];
+    expect(sortNewestFirst(items, dates).map((i) => i.id)).toEqual(["later that day", "same day", "extracted", "first"]);
   });
 
   it("recognizes item types and priority levels", () => {

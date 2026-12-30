@@ -44,6 +44,7 @@ def init_db() -> None:
         _backfill_topic_status(conn)
         _backfill_topic_tags(conn)
         _backfill_item_tags(conn)
+        _backfill_item_created_at(conn)
 
 
 def _backfill_topic_tags(conn: Connection) -> None:
@@ -54,6 +55,11 @@ def _backfill_topic_tags(conn: Connection) -> None:
 def _backfill_item_tags(conn: Connection) -> None:
     """Idempotent migration: adds knowledge_items.tags (human-assigned labels)."""
     conn.execute(text("ALTER TABLE knowledge_items ADD COLUMN IF NOT EXISTS tags VARCHAR[] NOT NULL DEFAULT '{}'"))
+
+
+def _backfill_item_created_at(conn: Connection) -> None:
+    """Idempotent migration: adds knowledge_items.created_at (items added by hand only)."""
+    conn.execute(text("ALTER TABLE knowledge_items ADD COLUMN IF NOT EXISTS created_at VARCHAR"))
 
 
 def _backfill_topic_status(conn: Connection) -> None:

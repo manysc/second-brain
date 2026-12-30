@@ -101,6 +101,18 @@ def test_ingestion_does_not_create_topic_for_new_theme(db_ready):
         _cleanup(meeting_id, [])
 
 
+def test_a_proposal_lists_its_items_newest_meeting_first(db_ready):
+    older, newer, theme = _unique("a-proposal"), _unique("b-proposal"), _unique("Quokka rollout")
+    try:
+        _ingest(_meeting(older, theme))
+        _ingest(replace(_meeting(newer, theme), date="2026-09-08"))
+        [proposal] = [p for p in brain.list_topic_proposals() if p.name == theme]
+        assert [item.meeting_id for item in proposal.items] == [newer, older]
+    finally:
+        _cleanup(older, [])
+        _cleanup(newer, [theme])
+
+
 def test_ingestion_files_item_under_existing_topic_with_matching_name(db_ready):
     meeting_id = _unique("proposal-meeting")
     topic = brain.create_topic(_unique("existing-topic"))

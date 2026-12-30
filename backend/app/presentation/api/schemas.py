@@ -185,6 +185,8 @@ class KnowledgeItem(CamelModel):
     manual_override: ManualPriorityOverride | None = Field(default=None, alias="manualOverride")
     notes: list[Note] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
+    # only on items added by hand: the others are as old as their meeting
+    created_at: str | None = Field(default=None, alias="createdAt")
 
 
 class ReviewCandidate(CamelModel):
